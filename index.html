@@ -193,6 +193,10 @@ select.f:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(
 .field label{font-size:12.5px;color:var(--ink2);font-weight:500}
 .field input,.field select{background:var(--surface2);border:1px solid var(--line2);border-radius:9px;padding:10px 12px;color:var(--ink)}
 .field input:focus,.field select:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft);background:#fff}
+.field textarea,.com-area{width:100%;background:var(--surface2);border:1px solid var(--line2);border-radius:9px;padding:10px 12px;color:var(--ink);font-family:var(--sans);font-size:14.5px;line-height:1.55;min-height:120px;resize:vertical}
+.field textarea:focus,.com-area:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft);background:#fff}
+.com-read{white-space:pre-wrap;margin:0;color:var(--ink);line-height:1.6}
+.com-badge{display:inline-block;margin-left:7px;color:var(--accent);font-size:12px;opacity:.75;vertical-align:middle}
 .form-actions{display:flex;gap:10px;align-items:center;margin-top:16px}
 .hint{font-size:12.5px;color:var(--ink3)}
 .tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
@@ -341,7 +345,7 @@ function makeStore(){
     onAuth(){}, init(fn){cb=fn;cb(books.slice());},
     async login(){}, async logout(){},
     async add(b){books.push({id:nid(),...b});persist();},
-    async update(id,b){const i=books.findIndex(x=>x.id===id);if(i>=0){books[i]={id,...b};persist();}},
+    async update(id,b){const i=books.findIndex(x=>x.id===id);if(i>=0){books[i]={...books[i],...b,id};persist();}},
     async remove(id){books=books.filter(x=>x.id!==id);persist();},
     async seedAll(list){books=list.map(b=>({id:nid(),...b}));persist();}
   };
@@ -541,7 +545,7 @@ function refreshBib(){
   if(S.bib.layout==='list'){
     const list=el('div','blist');
     rows.forEach(b=>{const r=el('div','brow');
-      r.innerHTML=`<div><div class="bt">${esc(b.titulo)}</div><div class="ba">${esc(b.autor)}</div></div>
+      r.innerHTML=`<div><div class="bt">${esc(b.titulo)}${b.comentario?' <span class="com-badge" title="Tiene comentario">✦</span>':''}</div><div class="ba">${esc(b.autor)}</div></div>
         <div class="bmeta ba-col">${esc(b.pais)}</div>
         <div class="bmeta byear">${fmtYear(b.anio)}</div>
         <div class="bmeta bpais">${esc(siglo(b.anio).label)}</div>
@@ -551,7 +555,7 @@ function refreshBib(){
   }else{
     const g=el('div','bgrid');
     rows.forEach(b=>{const c=el('div','bcard');
-      c.innerHTML=`<div class="bt">${esc(b.titulo)}</div><div class="ba">${esc(b.autor)}</div>
+      c.innerHTML=`<div class="bt">${esc(b.titulo)}${b.comentario?' <span class="com-badge" title="Tiene comentario">✦</span>':''}</div><div class="ba">${esc(b.autor)}</div>
         <div class="foot"><span class="tag">${fmtYear(b.anio)} · ${esc(b.pais)}</span><span class="rt" style="background:${ratingColor(b.nota)}">${b.nota}</span></div>`;
       c.onclick=()=>openBook(b);g.appendChild(c);});
     h.appendChild(g);
@@ -650,13 +654,14 @@ function viewGestionar(){
     <div class="field"><label>País</label><input id="f-pais" list="dl-pais" value="${v('pais')}" placeholder="País del autor"></div>
     <div class="field"><label>Año (negativo para a.C.)</label><input id="f-anio" type="number" value="${editing?editing.anio:''}" placeholder="p. ej. 1967 o -762"></div>
     <div class="field"><label>Nota (1–10)</label><select id="f-nota">${Array.from({length:10},(_,i)=>i+1).map(n=>`<option value="${n}" ${editing&&editing.nota===n?'selected':''}>${n}</option>`).join('')}</select></div>
+    <div class="field full"><label>Comentario (opcional)</label><textarea id="f-comentario" placeholder="Qué recuerdas, por qué te gustó…">${v('comentario')}</textarea></div>
     <datalist id="dl-aut">${uniqueSorted(BOOKS.map(b=>b.autor)).map(a=>`<option value="${esc(a)}">`).join('')}</datalist>
     <datalist id="dl-pais">${uniqueSorted(BOOKS.map(b=>b.pais)).map(a=>`<option value="${esc(a)}">`).join('')}</datalist>`;
   fc.appendChild(form);
   const act=el('div','form-actions');
   const save=el('button','btn primary',editing?'Guardar cambios':'Añadir libro');
   save.onclick=async()=>{
-    const b={titulo:$('#f-titulo').value.trim(),autor:$('#f-autor').value.trim(),pais:$('#f-pais').value.trim(),anio:parseInt($('#f-anio').value,10),nota:parseInt($('#f-nota').value,10)};
+    const b={titulo:$('#f-titulo').value.trim(),autor:$('#f-autor').value.trim(),pais:$('#f-pais').value.trim(),anio:parseInt($('#f-anio').value,10),nota:parseInt($('#f-nota').value,10),comentario:$('#f-comentario').value.trim()};
     if(!b.titulo||!b.autor||!b.pais||isNaN(b.anio)){toast('Rellena título, autor, país y año.');return;}
     b.siglo=siglo(b.anio).label;
     save.disabled=true;
@@ -708,17 +713,40 @@ function refreshGes(){
 function modal(html,wide){const root=$('#modal-root');const ov=el('div','overlay');const m=el('div','modal'+(wide?' wide':''));m.innerHTML=`<button class="x" aria-label="Cerrar">×</button>`+html;ov.appendChild(m);ov.onclick=e=>{if(e.target===ov)close();};m.querySelector('.x').onclick=close;function onKey(e){if(e.key==='Escape')close();}document.addEventListener('keydown',onKey);function close(){document.removeEventListener('keydown',onKey);ov.remove();}root.appendChild(ov);return{el:m,close};}
 function openBook(b){
   const canEdit=store.admin;
+  const com=b.comentario||'';
+  const comBlock = canEdit
+    ? `<div style="margin-top:18px">
+         <div class="panel-title" style="margin-bottom:8px">Comentario</div>
+         <textarea id="b-com" class="com-area" placeholder="Qué recuerdas del libro, por qué te gustó o no…">${esc(com)}</textarea>
+         <div class="mrow" style="margin-top:10px;align-items:center">
+           <button class="btn sm primary" data-savecom>Guardar comentario</button>
+           <span class="hint" id="com-status"></span>
+         </div>
+       </div>`
+    : (com ? `<div style="margin-top:18px"><div class="panel-title" style="margin-bottom:8px">Comentario</div><p class="com-read">${esc(com)}</p></div>` : '');
   const m=modal(`<h3>${esc(b.titulo)}</h3>
     <div class="mrow"><span class="rt lg" style="background:${ratingColor(b.nota)}">${b.nota}</span></div>
     <dl><dt>Autor</dt><dd>${esc(b.autor)}</dd><dt>Año</dt><dd>${fmtYear(b.anio)}</dd><dt>Siglo</dt><dd>${esc(siglo(b.anio).label)}</dd><dt>País</dt><dd>${esc(b.pais)}</dd></dl>
+    ${comBlock}
     <div class="mrow" style="margin-top:18px">
       <button class="btn sm" data-au>Ver de ${esc(b.autor)}</button>
       <button class="btn sm" data-pa>Ver de ${esc(b.pais)}</button>
-      ${canEdit?'<button class="btn sm" data-ed>Editar</button>':''}
-    </div>`);
+      ${canEdit?'<button class="btn sm" data-ed>Editar ficha</button>':''}
+    </div>`,true);
   m.el.querySelector('[data-au]').onclick=()=>{m.close();openEntity('autor',b.autor);};
   m.el.querySelector('[data-pa]').onclick=()=>{m.close();openEntity('pais',b.pais);};
-  if(canEdit)m.el.querySelector('[data-ed]').onclick=()=>{m.close();S.view='gestionar';S.ges.editId=b.id;render();window.scrollTo({top:0});};
+  if(canEdit){
+    m.el.querySelector('[data-ed]').onclick=()=>{m.close();S.view='gestionar';S.ges.editId=b.id;render();window.scrollTo({top:0});};
+    const sc=m.el.querySelector('[data-savecom]');
+    sc.onclick=async()=>{
+      const txt=m.el.querySelector('#b-com').value.trim();
+      const st=m.el.querySelector('#com-status');
+      sc.disabled=true;st.textContent='Guardando…';
+      try{ await store.update(b.id,{comentario:txt}); b.comentario=txt; st.textContent='Guardado ✓'; if(store.mode==='local')refreshBib(); setTimeout(()=>st.textContent='',1800); }
+      catch(e){ st.textContent='Error al guardar'; }
+      finally{ sc.disabled=false; }
+    };
+  }
 }
 function openEntity(kind,name){
   const field=kind==='autor'?'autor':'pais';
@@ -754,11 +782,22 @@ function toast(msg){let t=$('#toast');if(!t){t=el('div');t.id='toast';t.style.cs
   t.textContent=msg;requestAnimationFrame(()=>t.style.opacity='1');clearTimeout(toastT);toastT=setTimeout(()=>t.style.opacity='0',2200);}
 
 function exportJSON(){const data=BOOKS.map(({id,...b})=>b);const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});const a=el('a');a.href=URL.createObjectURL(blob);a.download='mi-biblioteca.json';a.click();}
-function importJSON(){const inp=el('input');inp.type='file';inp.accept='.json,application/json';inp.onchange=async()=>{const f=inp.files[0];if(!f)return;try{const arr=JSON.parse(await f.text());if(!Array.isArray(arr))throw 0;const clean=arr.filter(b=>b.titulo&&b.autor).map(b=>({titulo:b.titulo,autor:b.autor,pais:b.pais||'',anio:parseInt(b.anio,10)||0,nota:parseInt(b.nota,10)||0,siglo:siglo(parseInt(b.anio,10)||0).label}));
-  const m=modal(`<h3>Importar ${clean.length} libros</h3><p class="muted" style="margin:10px 0 0">¿Añadir estos libros a tu biblioteca actual?</p><div class="mrow" style="margin-top:18px;justify-content:flex-end"><button class="btn" data-c>Cancelar</button><button class="btn primary" data-ok>Importar</button></div>`);
+function importJSON(){const inp=el('input');inp.type='file';inp.accept='.json,application/json';inp.onchange=async()=>{const f=inp.files[0];if(!f)return;
+  let arr;try{arr=JSON.parse(await f.text());if(!Array.isArray(arr))throw 0;}catch(e){toast('Archivo no válido.');return;}
+  const recs=arr.filter(b=>b&&b.titulo&&b.autor).map(b=>{
+    const r={titulo:String(b.titulo).trim(),autor:String(b.autor).trim(),pais:(b.pais||'').toString().trim(),anio:parseInt(b.anio,10)||0,nota:parseInt(b.nota,10)||0};
+    r.siglo=siglo(r.anio).label;
+    if(b.comentario!=null&&String(b.comentario).trim()!=='')r.comentario=String(b.comentario).trim();
+    return r;
+  });
+  const byTitle={};BOOKS.forEach(x=>{byTitle[x.titulo.trim().toLowerCase()]=x;});
+  let nuevos=0,actualizados=0;recs.forEach(r=>{byTitle[r.titulo.toLowerCase()]?actualizados++:nuevos++;});
+  const m=modal(`<h3>Importar libros</h3><p class="muted" style="margin:10px 0 0">Se actualizarán <b>${actualizados}</b> libros ya existentes (emparejados por título) y se añadirán <b>${nuevos}</b> nuevos. Los comentarios vacíos no borran los que ya tengas.</p><div class="mrow" style="margin-top:18px;justify-content:flex-end"><button class="btn" data-c>Cancelar</button><button class="btn primary" data-ok>Importar</button></div>`);
   m.el.querySelector('[data-c]').onclick=m.close;
-  m.el.querySelector('[data-ok]').onclick=async()=>{for(const b of clean){await store.add(b);}m.close();if(store.mode==='local')render();toast('Importados '+clean.length+' libros.');};
-  }catch(e){toast('Archivo no válido.');}};inp.click();}
+  m.el.querySelector('[data-ok]').onclick=async()=>{const btn=m.el.querySelector('[data-ok]');btn.disabled=true;btn.textContent='Importando…';let ok=0;
+    for(const r of recs){try{const ex=byTitle[r.titulo.toLowerCase()];if(ex)await store.update(ex.id,r);else await store.add(r);ok++;}catch(e){}}
+    m.close();if(store.mode==='local')render();toast(`Listo: ${actualizados} actualizados, ${nuevos} nuevos.`);};
+  };inp.click();}
 
 /* ---------- small builders ---------- */
 function searchBox(val,ph,on){const w=el('label','search');w.innerHTML='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>';const i=el('input');i.type='search';i.placeholder=ph;i.value=val;i.addEventListener('input',()=>on(i.value));w.appendChild(i);return w;}
